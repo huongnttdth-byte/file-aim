@@ -20,14 +20,36 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Extract ZIP source
+      - name: Find and extract ZIP
+        shell: bash
         run: |
+          echo "Searching ZIP files..."
+          find . -type f -iname "*.zip"
+
+          ZIP=$(find . -type f -iname "*.zip" -not -path "./.git/*" -print -quit)
+
+          if [ -z "$ZIP" ]; then
+            echo "ERROR: No ZIP file found in repository"
+            exit 1
+          fi
+
+          echo "Found ZIP: $ZIP"
+
           mkdir -p source
-          unzip -o Nhan_V2_GitHub_Source.zip -d source
-          ls -la source
-          test -f source/native-lib.cpp
-          test -f source/CMakeLists.txt
-          test -f source/Sensitivity_VIP_Order_Nhan_V2.ini
+          unzip -o "$ZIP" -d source
+
+          CMAKE_FILE=$(find source -type f -name "CMakeLists.txt" -print -quit)
+
+          if [ -z "$CMAKE_FILE" ]; then
+            echo "ERROR: CMakeLists.txt not found"
+            exit 1
+          fi
+
+          SOURCE_DIR=$(dirname "$CMAKE_FILE")
+
+          echo "SOURCE_DIR=$SOURCE_DIR" >> "$GITHUB_ENV"
+
+          ls -la "$SOURCE_DIR"
 
       - name: Install Android NDK
         run: |
@@ -36,14 +58,22 @@ jobs:
           echo "NDK=$SDK/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
 
       - name: Build ARM64 and ARM32
+        shell: bash
         run: |
           mkdir -p dist
 
-          cp source/Sensitivity_VIP_Order_Nhan_V2.ini dist/
+          INI=$(find "$SOURCE_DIR" -type f -iname "*.ini" -print -quit)
+
+          if [ -z "$INI" ]; then
+            echo "ERROR: INI file not found"
+            exit 1
+          fi
+
+          cp "$INI" dist/Sensitivity_VIP_Order_Nhan_V2.ini
 
           for ABI in arm64-v8a armeabi-v7a; do
 
-            cmake -S source -B "build/$ABI" -G Ninja \
+            cmake -S "$SOURCE_DIR" -B "build/$ABI" -G Ninja \
               -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
               -DANDROID_ABI="$ABI" \
               -DANDROID_PLATFORM=android-23 \
