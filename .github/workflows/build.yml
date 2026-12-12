@@ -20,6 +20,15 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Extract ZIP source
+        run: |
+          mkdir -p source
+          unzip -o Nhan_V2_GitHub_Source.zip -d source
+          ls -la source
+          test -f source/native-lib.cpp
+          test -f source/CMakeLists.txt
+          test -f source/Sensitivity_VIP_Order_Nhan_V2.ini
+
       - name: Install Android NDK
         run: |
           SDK="$ANDROID_HOME"
@@ -29,10 +38,12 @@ jobs:
       - name: Build ARM64 and ARM32
         run: |
           mkdir -p dist
-          cp Sensitivity_VIP_Order_Nhan_V2.ini dist/
+
+          cp source/Sensitivity_VIP_Order_Nhan_V2.ini dist/
 
           for ABI in arm64-v8a armeabi-v7a; do
-            cmake -S . -B "build/$ABI" -G Ninja \
+
+            cmake -S source -B "build/$ABI" -G Ninja \
               -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
               -DANDROID_ABI="$ABI" \
               -DANDROID_PLATFORM=android-23 \
@@ -44,6 +55,7 @@ jobs:
             mkdir -p "dist/$ABI"
 
             cp "build/$ABI/libSensitivityVIP_Nhan_V2.so" "dist/$ABI/"
+
           done
 
       - name: Upload ZIP Artifact
